@@ -1,72 +1,12 @@
 # Пирожки с предсказаниями
 
-[Гид по лабораторным](lab-guide.md)
-[Требования](lab-implementation.md)
-
-## Запуск в Windows
-
-Понадобятся PowerShell 7.4 или новее, Rust с Cargo, SQLx CLI и локальная учебная БД
-PostgreSQL `prediction_pies`. 
-
-```powershell
-cargo install sqlx-cli --version 0.8.6 --locked --no-default-features --features postgres
-$env:PGUSER = '<локальная роль>'
-$env:PGPASSWORD = Read-Host 'Пароль PostgreSQL' -MaskInput
-$env:DATABASE_URL = "postgresql://127.0.0.1:5432/prediction_pies"
-.\scripts\run-windows.ps1
-```
-
-Проверь API командой `Invoke-RestMethod http://127.0.0.1:3000/pie`. 
-Для тестов достаточно `cargo test --locked`.
-После выхода из API удали временный пароль из окружения командой `Remove-Item Env:PGPASSWORD`.
-
-Для режима №6 используй `.\scripts\run-windows.ps1 -Lab6`. Он применяет только начальную миграцию и включает проверку запроса при выполнении. 
-Для двух экземпляров приложения задай разные `PORT` и `DATABASE_URL` в двух окнах PowerShell.
-
-Для `fmt`, `chk` и Git-хуков открой Git Bash из Git for Windows. С `mdformat`, `shfmt`,
-`shellcheck`, `prek` и `convco` в `PATH` команды такие:
-
-```bash
-bash scripts/quality.sh fmt
-bash scripts/quality.sh chk
-prek install
-```
-
-### SecretSpec в Windows
-
-Для проверки профиля через переменные Windows задай `PGPASSWORD` в текущем PowerShell и
-выполни:
-
-```powershell
-$env:SECRETSPEC_REASON = 'Запуск учебного API'
-secretspec check --profile development --provider env --no-prompt
-secretspec run --profile development --provider env -- pwsh -NoProfile -File scripts/run-windows.ps1
-```
-
-Для окружения staging подставь `staging`, адрес его учебной базы и её учётные данные.
-Подстановка `--provider env` действует только для этой команды.
-
-### Бэкап в PowerShell
-
-Понадобятся `pg_dump.exe`, `psql.exe`, `zstd.exe` и `gpg.exe` в `PATH`, а также ключ
-GPG. Команды ниже выполняются с той же локальной ролью и паролем.
-
-```powershell
-$env:PGHOST = '127.0.0.1'
-$env:PGPORT = '5432'
-$env:PGDATABASE = 'prediction_pies'
-$env:GPG_RECIPIENT = '<отпечаток ключа GPG>'
-.\scripts\db-backup.ps1 .\backups\pies.sql.zst.gpg
-
-createdb prediction_pies_restore
-.\scripts\db-backup.ps1 .\backups\pies.sql.zst.gpg -RestoreDatabase prediction_pies_restore
-psql -d prediction_pies_restore -c 'SELECT count(*) FROM pies;'
-```
+[Гид по лабораторным](lab-guide.md) [Требования](lab-implementation.md)
 
 ## Запуск через devenv
 
-Для работы в WSL установи Nix и devenv 2.4 или новее. Держи клон в файловой системе
-Ubuntu, например в `~/projects`, чтобы PostgreSQL мог выставить права на каталог данных.
+Для работы в Linux установи Nix и devenv 2.4 или новее. В WSL держи клон в файловой
+системе Ubuntu, например в `~/projects`, чтобы PostgreSQL мог выставить права на каталог
+данных.
 
 ```bash
 devenv up
@@ -166,6 +106,6 @@ devenv shell -- chk
 devenv shell -- cargo test --locked
 ```
 
-Отправь проект с `devenv.lock` на GitHub и проверь задания Ubuntu и Windows в Actions. В
+Отправь проект с `devenv.lock` на GitHub и проверь задание Ubuntu в Actions. В
 демонстрационной ветке покажи цикл «успех → падающий тест → успех». После успешного
 прогона основной ветки создай и опубликуй аннотированный тег `v0.1.0`.

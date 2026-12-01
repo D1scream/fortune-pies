@@ -19,7 +19,7 @@
 - Проверить новый клон. Поднять отдельный PostgreSQL, применить миграцию вручную,
   запустить API и вызвать `GET /pie` через `xh`.
 
-Источник — `C:\study\braginLabs\Labs\script.md`.
+Источник — [сценарий лабораторной №6](Labs-clean/06_script.md).
 
 ## Лаба №7. Миграции, запуск и качество кода
 
@@ -43,7 +43,7 @@
 - Добавить `.pre-commit-config.yaml` для `prek` и `scripts/check-commit-msg.sh`. Хук
   `pre-commit` запускает `chk`, а `commit-msg` проверяет текст сообщения через `convco`.
 
-Источник — `C:\study\braginLabs\Labs\07-scenario.md`.
+Источник — [сценарий лабораторной №7](Labs-clean/07-scenario.md).
 
 ## Лаба №8. Бэкапы, секреты и расширение pass
 
@@ -64,7 +64,7 @@
   `fzf` имена записей и копировать выбранный пароль через `pass show --clip`. Проверить
   на тестовой записи.
 
-Источник — `C:\study\braginLabs\Labs\lab08_plan.md`.
+Источник — [план лабораторной №8](Labs-clean/lab08_plan.md).
 
 ## Лаба №9. GitHub Actions и учебный релиз
 
@@ -82,7 +82,7 @@
   исправления. Когда нужный коммит в `main` пройдёт CI, создать и опубликовать
   аннотированный тег `v0.1.0`.
 
-Источник — `C:\study\braginLabs\Labs\lab09_detailed_slide_notes.md`.
+Источник — [материалы лабораторной №9](Labs-clean/lab09_detailed_slide_notes.md).
 
 ## Расхождения между сценариями
 

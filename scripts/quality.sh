@@ -18,7 +18,7 @@ while IFS= read -r -d '' path; do
     *.md | *.markdown) markdown+=("./$path") ;;
     *.sh | *.bash | .envrc) shell+=("./$path") ;;
   esac
-done < <(git ls-files --deduplicate --cached --others --exclude-standard -z -- . ':(exclude)Labs')
+done < <(git ls-files --deduplicate --cached --others --exclude-standard -z -- . ':(exclude)Labs-clean')
 
 if [[ $mode == fmt ]]; then
   if ((${#markdown[@]})); then mdformat --wrap 88 "${markdown[@]}"; fi

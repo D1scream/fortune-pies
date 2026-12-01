@@ -13,7 +13,10 @@ in
   languages.rust.enable = true;
 
   packages = with pkgs; [
-    convco
+    (convco.overrideAttrs (previous: {
+      # The pinned convco package is missing its system libgit2 dependency.
+      buildInputs = (previous.buildInputs or [ ]) ++ [ libgit2 ];
+    }))
     direnv
     fzf
     gnupg
