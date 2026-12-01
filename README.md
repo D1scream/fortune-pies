@@ -5,9 +5,7 @@
 
 ## Запуск через devenv
 
-Для работы в Linux установи Nix и devenv 2.4 или новее. В WSL держи клон в файловой
-системе Ubuntu, например в `~/projects`, чтобы PostgreSQL мог выставить права на каталог
-данных.
+Для запуска в Linux нужны Nix и devenv 2.4 или новее.
 
 ```bash
 devenv up
@@ -52,6 +50,7 @@ Portless на Linux может запросить `sudo` для порта 80. �
 secretspec set PGPASSWORD --profile development
 secretspec set PGPASSWORD --profile staging
 secretspec check --profile development
+secretspec check --profile staging
 devenv --profile secrets up
 ```
 
@@ -66,7 +65,8 @@ TCP-подключений и создаёт роль выбранного пр�
 ```bash
 devenv --profile secrets shell
 export GPG_RECIPIENT='<отпечаток учебного ключа GPG>'
-bash scripts/with-db-password.sh bash scripts/db-backup.sh backups/pies.sql.zst.gpg
+PGHOST=127.0.0.1 bash scripts/with-db-password.sh \
+  bash scripts/db-backup.sh backups/pies.sql.zst.gpg
 ```
 
 Команды для восстановления в отдельную тестовую БД приведены в
@@ -93,7 +93,7 @@ devenv shell -- chk
 devenv shell -- cargo test --locked
 ```
 
-Результат сдачи — успешный прогон GitHub Actions для итогового коммита, три прогона
-демонстрации «успех → падение unit-теста → успех» и аннотированный тег `v0.1.0` на
-проверенном коммите основной ветки.
-[Критерии лабы №9](Labs-clean/lab-implementation.md).
+[CI основной ветки](https://github.com/D1scream/fortune-pies/actions/workflows/ci.yml?query=branch%3Amaster)
+·
+[Демонстрационные прогоны](https://github.com/D1scream/fortune-pies/actions/workflows/ci.yml?query=branch%3Alab09%2Fdemo)
+· [Итоговая версия v0.1.0](https://github.com/D1scream/fortune-pies/tree/v0.1.0)

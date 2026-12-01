@@ -58,9 +58,8 @@ HTTP-сервера, `sqlx migrate info` показывает состояние
 проверить обратную миграцию из `002_add_prediction_category.down.sql`. Она удаляет
 колонку вместе со значениями. Затем выполни `sqlx migrate run`.
 
-Настрой `devenv up` так, чтобы миграции запускались после готовности PostgreSQL, а API
-стартовал после успешной миграции. В Rust адаптируй запрос под `sqlx::query!`. Например,
-запрос ниже читает категорию, а в JSON по-прежнему можно вернуть три поля из №6.
+При `devenv up` миграции запускаются после готовности PostgreSQL, затем стартует API.
+Запрос в `sqlx::query!` читает категорию, а API возвращает три поля из №6.
 
 ```sql
 SELECT id, prediction, created_at, category
@@ -69,8 +68,9 @@ ORDER BY random()
 LIMIT 1;
 ```
 
-С запущенной БД и применённой миграцией попробуй заменить в макросе `category` на
-`categories`. `cargo check` покажет ошибку столбца. Исправь запрос и повтори проверку.
+В учебном клоне с запущенной БД и применённой миграцией замени в макросе `category` на
+`categories`. Команда `SQLX_OFFLINE=false cargo check` покажет ошибку столбца.
+Восстанови имя колонки и повтори проверку.
 
 Два клона могут работать одновременно, если каждому выделены собственные порты
 PostgreSQL и API. `PGPORT` входит в строку подключения к БД, а из `PORT` приложение
@@ -102,7 +102,7 @@ PostgreSQL и API. `PGPORT` входит в строку подключения 
 сокет.
 
 ```bash
-PGUSER=pies_local bash scripts/db-backup.sh backups/pies.sql.zst.gpg
+PGHOST=127.0.0.1 PGUSER=pies_local bash scripts/db-backup.sh backups/pies.sql.zst.gpg
 RESTORE_DB=prediction_pies_restore
 socket="$DEVENV_RUNTIME/postgres"
 createdb -h "$socket" -U "$(id -un)" "$RESTORE_DB"
@@ -113,22 +113,22 @@ gpg --decrypt backups/pies.sql.zst.gpg \
 psql -X -h "$socket" -U "$(id -un)" --dbname "$RESTORE_DB" -c 'SELECT count(*) FROM pies;'
 ```
 
-`pass` хранит значения в файлах, зашифрованных GPG. SecretSpec описывает потребность
-проекта в `PGPASSWORD`, выбирает пароль по профилю и передаёт его процессу. Настрой
-парольную аутентификацию в учебном PostgreSQL и убери пароль из `DATABASE_URL`. Учти,
-что секрет может понадобиться и задаче миграций, если она подключается к БД с той же
-ролью.
+`pass` хранит значения в файлах, зашифрованных GPG. В профиле devenv `secrets`
+PostgreSQL требует пароль для TCP-подключений. Скрипт `with-db-password.sh` выбирает
+роль и передаёт пароль процессу через SecretSpec. Строка `DATABASE_URL` содержит адрес,
+порт, имя базы и роль.
 
 **Шпаргалка.**
 
 - `secretspec set PGPASSWORD --profile development` сохраняет пароль для разработки.
   Повтори с профилем `staging` и соответствующим паролем.
-- `secretspec check --profile development` проверяет, что значение доступно.
-  `secretspec run --profile development -- cargo run` передаёт его при запуске API.
+- `secretspec check --profile development` проверяет доступность пароля.
+  `bash scripts/with-db-password.sh cargo run --locked` запускает API с паролем
+  выбранного профиля.
 - Расширение `pass fzf` ищет имена записей. При выборе оно вызывает, например,
   `pass show --clip demo/example`, чтобы скопировать значение в буфер обмена.
-- В Git добавь декларацию `secretspec.toml`. Архивы, пароли и закрытые ключи держи вне
-  истории Git. [План №8](08_plan.md)
+- В Git хранится декларация `secretspec.toml`. Архивы, пароли и закрытые ключи хранятся
+  локально. [План №8](08_plan.md)
 
 ## №9. Результат проверки CI
 
