@@ -13,12 +13,14 @@ in
   packages = with pkgs; [
     convco
     direnv
+    gnupg
     mdformat
     prek
     shellcheck
     shfmt
     sqlx-cli
     xh
+    zstd
   ];
 
   env = {
