@@ -14,8 +14,8 @@ in
 
   packages = with pkgs; [
     (convco.overrideAttrs (previous: {
-      # The pinned convco package is missing its system libgit2 dependency.
-      buildInputs = (previous.buildInputs or [ ]) ++ [ libgit2 ];
+      # convco's git2 bindings require libgit2's experimental SHA-256 support.
+      buildInputs = previous.buildInputs ++ [ (libgit2.override { withExperimentalSha256 = true; }) ];
     }))
     direnv
     fzf
