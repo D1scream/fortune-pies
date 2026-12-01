@@ -12,7 +12,7 @@ use serde::Serialize;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-#[derive(Serialize, sqlx::FromRow)]
+#[derive(Serialize)]
 struct Pie {
     id: Uuid,
     prediction: String,
@@ -39,7 +39,18 @@ async fn get_pie(State(pool): State<PgPool>) -> Response {
 }
 
 async fn random_pie(pool: &PgPool) -> Result<Option<Pie>, sqlx::Error> {
-    sqlx::query_as("SELECT id, prediction, created_at FROM pies ORDER BY random() LIMIT 1")
-        .fetch_optional(pool)
-        .await
+    let row = sqlx::query!(
+        "SELECT id, prediction, created_at, category FROM pies ORDER BY random() LIMIT 1"
+    )
+    .fetch_optional(pool)
+    .await?;
+    Ok(row.map(|row| {
+        // Category is part of the database query; the API keeps its original shape.
+        let _category = row.category;
+        Pie {
+            id: row.id,
+            prediction: row.prediction,
+            created_at: row.created_at,
+        }
+    }))
 }
