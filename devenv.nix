@@ -4,6 +4,8 @@ let
   instanceId = builtins.substring 0 12 (builtins.hashString "sha256" config.devenv.root);
   apiHostname = "api.fortune-pies-${instanceId}.localhost";
   apiPort = toString config.processes.api.ports.http.value;
+  postgresSocket = "${config.env.DEVENV_RUNTIME}/postgres";
+  # Both libpq and SQLx use PGHOST when a connection URI has no host.
   databaseName = "prediction_pies";
   localRole = "pies_local";
 in
@@ -13,12 +15,15 @@ in
   packages = with pkgs; [
     convco
     direnv
+    fzf
     gnupg
     mdformat
+    pass
     prek
     shellcheck
     shfmt
     sqlx-cli
+    wl-clipboard
     xh
     zstd
   ];
@@ -41,6 +46,12 @@ in
     '';
   };
 
+  # Probe through the socket with the initdb user, including in the SCRAM profile.
+  processes.postgres.ready.exec = lib.mkForce ''
+    test -f "$PGDATA/.devenv_initialized" &&
+      psql -Xw -h ${lib.escapeShellArg postgresSocket} -U "$(id -un)" -d ${databaseName} -Atc 'SELECT 1' >/dev/null
+  '';
+
   tasks."app:migrate" = {
     exec = "sqlx migrate run";
     after = [ "devenv:processes:postgres@ready" ];
@@ -56,4 +67,17 @@ in
 
   scripts.fmt.exec = "exec bash ${root}/scripts/quality.sh fmt";
   scripts.chk.exec = "exec bash ${root}/scripts/quality.sh chk";
+
+  profiles.secrets.module = {
+    services.postgres.hbaConf = lib.mkForce ''
+      local all all peer
+      host  prediction_pies +pies_owner 127.0.0.1/32 scram-sha-256
+    '';
+    tasks."app:migrate".exec = lib.mkForce ''
+      set -e
+      bash ${root}/scripts/with-db-password.sh bash ${root}/scripts/setup-db-role.sh
+      exec bash ${root}/scripts/with-db-password.sh sqlx migrate run
+    '';
+    processes.api.exec = lib.mkForce "exec env PORT=${apiPort} bash ${root}/scripts/with-db-password.sh cargo run --locked";
+  };
 }
