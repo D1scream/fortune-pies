@@ -9,7 +9,10 @@ in
     sqlx-cli
   ];
 
-  env.DATABASE_URL = "postgresql:///${databaseName}";
+  env = {
+    APP_ADDR = "127.0.0.1:3000";
+    DATABASE_URL = "postgresql:///${databaseName}";
+  };
 
   services.postgres = {
     enable = true;
