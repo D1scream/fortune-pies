@@ -39,9 +39,15 @@ in
     '';
   };
 
+  tasks."app:migrate" = {
+    exec = "sqlx migrate run";
+    after = [ "devenv:processes:postgres@ready" ];
+  };
+
   process.proxy.enable = true;
   processes.api = {
     exec = "exec env PORT=${apiPort} cargo run --locked";
+    after = [ "app:migrate" ];
     ports.http.allocate = 3000;
     proxy.hostname = apiHostname;
   };
