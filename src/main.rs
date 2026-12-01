@@ -1,4 +1,4 @@
-use std::{env, error::Error, net::SocketAddr};
+use std::{env, error::Error};
 
 use axum::{
     Json, Router,
@@ -21,10 +21,10 @@ struct Pie {
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
-    let bind_addr: SocketAddr = env::var("APP_ADDR")?.parse()?;
+    let port: u16 = env::var("PORT")?.parse()?;
     let pool = PgPool::connect(&env::var("DATABASE_URL")?).await?;
     let app = Router::new().route("/pie", get(get_pie)).with_state(pool);
-    let listener = tokio::net::TcpListener::bind(bind_addr).await?;
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await?;
 
     axum::serve(listener, app).await?;
     Ok(())
