@@ -58,9 +58,8 @@ HTTP-сервера, `sqlx migrate info` показывает состояние
 проверить обратную миграцию из `002_add_prediction_category.down.sql`. Она удаляет
 колонку вместе со значениями. Затем выполни `sqlx migrate run`.
 
-Настрой `devenv up` так, чтобы миграции запускались после готовности PostgreSQL, а API
-стартовал после успешной миграции. В Rust адаптируй запрос под `sqlx::query!`. Например,
-запрос ниже читает категорию, а в JSON по-прежнему можно вернуть три поля из №6.
+При `devenv up` миграции запускаются после готовности PostgreSQL, затем стартует API.
+Запрос в `sqlx::query!` читает категорию, а API возвращает три поля из №6.
 
 ```sql
 SELECT id, prediction, created_at, category
@@ -69,8 +68,9 @@ ORDER BY random()
 LIMIT 1;
 ```
 
-С запущенной БД и применённой миграцией попробуй заменить в макросе `category` на
-`categories`. `cargo check` покажет ошибку столбца. Исправь запрос и повтори проверку.
+В учебном клоне с запущенной БД и применённой миграцией замени в макросе `category` на
+`categories`. Команда `SQLX_OFFLINE=false cargo check` покажет ошибку столбца.
+Восстанови имя колонки и повтори проверку.
 
 Два клона могут работать одновременно, если каждому выделены собственные порты
 PostgreSQL и API. `PGPORT` входит в строку подключения к БД, а из `PORT` приложение
@@ -92,17 +92,66 @@ PostgreSQL и API. `PGPORT` входит в строку подключения 
 
 ## №8. Бэкапы и секреты
 
+### Запуск с паролем
+
+`pass` хранит значения в файлах, зашифрованных GPG. В обычном режиме PostgreSQL доверяет
+локальным TCP-подключениям к учебной БД. Профиль `secrets` использует SCRAM для
+TCP-подключений и создаёт роль выбранного профиля через локальный сокет. Скрипт
+`with-db-password.sh` выбирает роль и передаёт пароль процессу через SecretSpec.
+
+Останови обычный `devenv up` перед запуском `secrets` в том же клоне. Если он запущен в
+фоне, используй `devenv down`. Войди в `devenv shell` и настрой `pass` с ключом GPG,
+если хранилища ещё нет. Команды для GPG и `pass init` приведены в
+[плане №8](08_plan.md).
+
+```bash
+secretspec set PGPASSWORD --profile development
+secretspec set PGPASSWORD --profile staging
+secretspec check --profile development
+secretspec check --profile staging
+```
+
+По умолчанию используется `development`. Для staging выполни
+`export PIES_SECRETS_PROFILE=staging` в терминале запуска и в других терминалах, где
+запускаются команды этого профиля, включая бэкап.
+
+```bash
+devenv --profile secrets up
+```
+
+Для остановки фонового запуска с профилем `secrets` используется
+`devenv --profile secrets down`.
+
+Для ручного запуска API с паролем выбранного профиля используется
+`bash scripts/with-db-password.sh cargo run --locked`.
+
+### Бэкап и восстановление
+
 `pg_dump` выгружает SQL, `zstd` сжимает его, GPG шифрует сжатый поток. В
 `scripts/db-backup.sh` включи `pipefail`, чтобы сбой любой команды считался ошибкой
 всего конвейера. Записывай зашифрованный результат во временный файл и переноси в
 итоговый путь после успеха. С помощью `umask 077` ограничь доступ к создаваемым файлам.
 
-Пример для обычного локального режима. Для создания архива укажи отпечаток учебного
-ключа в `GPG_RECIPIENT`. Восстановление выполняй в отдельной пустой БД через локальный
-сокет.
+Бэкап в обычном режиме из `devenv shell`.
 
 ```bash
-PGUSER=pies_local bash scripts/db-backup.sh backups/pies.sql.zst.gpg
+export GPG_RECIPIENT='<отпечаток учебного ключа GPG>'
+PGHOST=127.0.0.1 PGUSER=pies_local bash scripts/db-backup.sh backups/pies.sql.zst.gpg
+```
+
+Бэкап с паролем в другом терминале из того же клона.
+
+```bash
+devenv --profile secrets shell
+export GPG_RECIPIENT='<отпечаток учебного ключа GPG>'
+PGHOST=127.0.0.1 bash scripts/with-db-password.sh \
+  bash scripts/db-backup.sh backups/pies.sql.zst.gpg
+```
+
+Оба примера используют один путь. Для нового бэкапа укажи свободное имя, если архив уже
+существует. Восстановление выполняется в отдельной пустой БД через локальный сокет.
+
+```bash
 RESTORE_DB=prediction_pies_restore
 socket="$DEVENV_RUNTIME/postgres"
 createdb -h "$socket" -U "$(id -un)" "$RESTORE_DB"
@@ -113,22 +162,22 @@ gpg --decrypt backups/pies.sql.zst.gpg \
 psql -X -h "$socket" -U "$(id -un)" --dbname "$RESTORE_DB" -c 'SELECT count(*) FROM pies;'
 ```
 
-`pass` хранит значения в файлах, зашифрованных GPG. SecretSpec описывает потребность
-проекта в `PGPASSWORD`, выбирает пароль по профилю и передаёт его процессу. Настрой
-парольную аутентификацию в учебном PostgreSQL и убери пароль из `DATABASE_URL`. Учти,
-что секрет может понадобиться и задаче миграций, если она подключается к БД с той же
-ролью.
+### Расширение `pass fzf`
 
-**Шпаргалка.**
+Установка готового расширения из корня проекта.
 
-- `secretspec set PGPASSWORD --profile development` сохраняет пароль для разработки.
-  Повтори с профилем `staging` и соответствующим паролем.
-- `secretspec check --profile development` проверяет, что значение доступно.
-  `secretspec run --profile development -- cargo run` передаёт его при запуске API.
-- Расширение `pass fzf` ищет имена записей. При выборе оно вызывает, например,
-  `pass show --clip demo/example`, чтобы скопировать значение в буфер обмена.
-- В Git добавь декларацию `secretspec.toml`. Архивы, пароли и закрытые ключи держи вне
-  истории Git. [План №8](08_plan.md)
+```bash
+extensions="${PASSWORD_STORE_EXTENSIONS_DIR:-${PASSWORD_STORE_DIR:-$HOME/.password-store}/.extensions}"
+mkdir -p "$extensions"
+install -m 700 scripts/pass-extensions/fzf.bash "$extensions/fzf.bash"
+export PASSWORD_STORE_ENABLE_EXTENSIONS=true
+pass fzf
+```
+
+Расширение ищет имена записей. При выборе оно вызывает, например,
+`pass show --clip demo/example`, чтобы скопировать значение в буфер обмена. В Git
+хранится декларация `secretspec.toml`. Архивы, пароли и закрытые ключи хранятся
+локально. [План №8](08_plan.md)
 
 ## №9. Результат проверки CI
 
@@ -139,4 +188,18 @@ psql -X -h "$socket" -U "$(id -un)" --dbname "$RESTORE_DB" -c 'SELECT count(*) F
 Объясни, откуда runner берёт версии зависимостей (`Cargo.lock` и `devenv.lock`) и как
 `.sqlx/` позволяет собрать запрос `query!` без PostgreSQL. У итогового коммита в
 основной ветке должен быть успешный CI и опубликованный аннотированный тег `v0.1.0`.
+
+После изменения SQL-запроса или схемы обнови `.sqlx/` из `devenv shell`. Для этого нужна
+запущенная учебная БД с применёнными миграциями.
+
+```bash
+cargo sqlx prepare -- --all-targets
+```
+
+Для БД с паролем используется вариант из `devenv --profile secrets shell`.
+
+```bash
+bash scripts/with-db-password.sh cargo sqlx prepare -- --all-targets
+```
+
 [Сценарий №9](09_detailed_slide_notes.md)
