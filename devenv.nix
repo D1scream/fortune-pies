@@ -1,5 +1,6 @@
 { config, lib, pkgs, ... }:
 let
+  root = lib.escapeShellArg config.devenv.root;
   instanceId = builtins.substring 0 12 (builtins.hashString "sha256" config.devenv.root);
   apiHostname = "api.fortune-pies-${instanceId}.localhost";
   apiPort = toString config.processes.api.ports.http.value;
@@ -10,7 +11,12 @@ in
   languages.rust.enable = true;
 
   packages = with pkgs; [
+    convco
     direnv
+    mdformat
+    prek
+    shellcheck
+    shfmt
     sqlx-cli
     xh
   ];
@@ -39,4 +45,7 @@ in
     ports.http.allocate = 3000;
     proxy.hostname = apiHostname;
   };
+
+  scripts.fmt.exec = "exec bash ${root}/scripts/quality.sh fmt";
+  scripts.chk.exec = "exec bash ${root}/scripts/quality.sh chk";
 }
