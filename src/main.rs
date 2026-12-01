@@ -36,9 +36,9 @@ async fn main() -> Result<(), Box<dyn Error>> {
 
 async fn get_pie(State(pool): State<PgPool>) -> Response {
     match random_pie(&pool).await {
-        Ok(Some(pie)) => Json(pie).into_response(),
+        Ok(Some(pie)) if is_valid_prediction(&pie.prediction) => Json(pie).into_response(),
+        Ok(Some(_)) | Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }
 
@@ -65,4 +65,20 @@ async fn random_pie(pool: &PgPool) -> Result<Option<Pie>, sqlx::Error> {
     sqlx::query_as("SELECT id, prediction, created_at FROM pies ORDER BY random() LIMIT 1")
         .fetch_optional(pool)
         .await
+}
+
+fn is_valid_prediction(prediction: &str) -> bool {
+    !prediction.trim().is_empty()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_valid_prediction;
+
+    #[test]
+    fn rejects_blank_predictions() {
+        assert!(!is_valid_prediction(""));
+        assert!(!is_valid_prediction("   "));
+        assert!(is_valid_prediction("Удача рядом"));
+    }
 }
