@@ -38,6 +38,3 @@ jobs:
 
       - name: Run Rust unit tests
         run: devenv shell -- cargo test --locked
-
-      - name: Run Lab 6 tests
-        run: devenv shell -- cargo test --locked --features lab6

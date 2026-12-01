@@ -13,7 +13,6 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 #[derive(Serialize)]
-#[cfg_attr(feature = "lab6", derive(sqlx::FromRow))]
 struct Pie {
     id: Uuid,
     prediction: String,
@@ -42,7 +41,6 @@ async fn get_pie(State(pool): State<PgPool>) -> Response {
     }
 }
 
-#[cfg(not(feature = "lab6"))]
 async fn random_pie(pool: &PgPool) -> Result<Option<Pie>, sqlx::Error> {
     let row = sqlx::query!(
         "SELECT id, prediction, created_at, category FROM pies ORDER BY random() LIMIT 1"
@@ -58,13 +56,6 @@ async fn random_pie(pool: &PgPool) -> Result<Option<Pie>, sqlx::Error> {
             created_at: row.created_at,
         }
     }))
-}
-
-#[cfg(feature = "lab6")]
-async fn random_pie(pool: &PgPool) -> Result<Option<Pie>, sqlx::Error> {
-    sqlx::query_as("SELECT id, prediction, created_at FROM pies ORDER BY random() LIMIT 1")
-        .fetch_optional(pool)
-        .await
 }
 
 fn is_valid_prediction(prediction: &str) -> bool {

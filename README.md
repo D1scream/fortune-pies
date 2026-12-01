@@ -1,6 +1,7 @@
 # Пирожки с предсказаниями
 
-[Гид по лабораторным](lab-guide.md) [Требования](lab-implementation.md)
+[Гид по лабораторным](Labs-clean/lab-guide.md)
+[Требования](Labs-clean/lab-implementation.md)
 
 ## Запуск через devenv
 
@@ -21,33 +22,19 @@ curl --resolve "${API_URL#http://}:80:127.0.0.1" "$API_URL/pie"
 psql "$DATABASE_URL" -Atc 'SELECT current_database(), inet_server_port();'
 ```
 
-Portless на Linux может запросить `sudo` для порта 80. Чтобы проверить API без прокси,
-запусти `devenv --profile direct up` и используй порт API из интерфейса devenv. Для
-проверки двух клонов запусти их одновременно и сравни порты и значение `API_URL` в
-каждом.
+Portless на Linux может запросить `sudo` для порта 80. Для проверки двух клонов запусти
+их одновременно и сравни порты и значение `API_URL` в каждом.
 
 ## Лаба №6
 
-Профиль `lab6` оставляет PostgreSQL на Unix-сокете и позволяет запускать приложение и
-миграции вручную.
-
-```bash
-devenv --profile lab6 up -d
-devenv --profile lab6 shell
-export PGUSER="$(id -un)"
-sqlx migrate run --target-version 1
-cargo run --locked --features lab6
-```
-
-Из второго терминала выполни `xh :3000/pie`. Чтобы переключиться на основной режим,
-останови API и выполни `devenv --profile lab6 down` перед `devenv up`.
+Для демонстрации Unix-сокета, ручной миграции и запроса `query_as` используй коммит
+`0be8ed4` в отдельном каталоге. Команды приведены в [гиде](Labs-clean/lab-guide.md).
 
 ## Лаба №7
 
-Миграции в `migrations/` именуются `xxx_name.sql`, где `xxx` — номер из трёх цифр. Если
-к учебной базе уже применялись миграции с прежними номерами, для этого набора создай
-свежую учебную базу. Для учебного отката колонки `category` используй
-`bash scripts/revert-category.sh`.
+В `migrations/` лежат начальная миграция и пара `*.up.sql` / `*.down.sql` для колонки
+`category`. В отдельной учебной базе проверь откат командой
+`sqlx migrate revert --target-version 1` и верни колонку командой `sqlx migrate run`.
 
 При настроенном хуке direnv выполни `direnv allow`. В окружении проекта доступны `fmt`,
 `chk` и `prek install`. Остановить запущенные в фоне процессы можно через `devenv down`
@@ -83,7 +70,7 @@ bash scripts/with-db-password.sh bash scripts/db-backup.sh backups/pies.sql.zst.
 ```
 
 Команды для восстановления в отдельную тестовую БД приведены в
-[гиде](lab-guide.md#8-%D0%B1%D1%8D%D0%BA%D0%B0%D0%BF%D1%8B-%D0%B8-%D1%81%D0%B5%D0%BA%D1%80%D0%B5%D1%82%D1%8B).
+[гиде](Labs-clean/lab-guide.md#8-%D0%B1%D1%8D%D0%BA%D0%B0%D0%BF%D1%8B-%D0%B8-%D1%81%D0%B5%D0%BA%D1%80%D0%B5%D1%82%D1%8B).
 Для расширения `pass fzf` установи файл в каталог расширений хранилища:
 
 ```bash
@@ -106,6 +93,7 @@ devenv shell -- chk
 devenv shell -- cargo test --locked
 ```
 
-Отправь проект с `devenv.lock` на GitHub и проверь задание Ubuntu в Actions. В
-демонстрационной ветке покажи цикл «успех → падающий тест → успех». После успешного
-прогона основной ветки создай и опубликуй аннотированный тег `v0.1.0`.
+Результат сдачи — успешный прогон GitHub Actions для итогового коммита, три прогона
+демонстрации «успех → падение unit-теста → успех» и аннотированный тег `v0.1.0` на
+проверенном коммите основной ветки.
+[Критерии лабы №9](Labs-clean/lab-implementation.md).
