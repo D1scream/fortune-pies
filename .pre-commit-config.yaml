@@ -9,3 +9,9 @@ repos:
         stages: [pre-commit]
         pass_filenames: false
         always_run: true
+      - id: conventional-commit
+        name: Check Conventional Commit
+        entry: bash scripts/check-commit-msg.sh
+        language: system
+        stages: [commit-msg]
+        always_run: true
