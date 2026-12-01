@@ -7,6 +7,7 @@ in
 
   packages = with pkgs; [
     sqlx-cli
+    xh
   ];
 
   env = {
