@@ -68,6 +68,15 @@ in
   scripts.fmt.exec = "exec bash ${root}/scripts/quality.sh fmt";
   scripts.chk.exec = "exec bash ${root}/scripts/quality.sh chk";
 
+  profiles.lab6.module = {
+    services.postgres.listen_addresses = lib.mkForce "";
+    services.postgres.initialDatabases = lib.mkForce [{ name = databaseName; }];
+    env.DATABASE_URL = lib.mkForce "postgresql:///${databaseName}";
+    process.proxy.enable = lib.mkForce false;
+    processes.api.start.enable = false;
+    tasks."app:migrate".exec = lib.mkForce "true";
+  };
+
   profiles.secrets.module = {
     services.postgres.hbaConf = lib.mkForce ''
       local all all peer
@@ -80,4 +89,6 @@ in
     '';
     processes.api.exec = lib.mkForce "exec env PORT=${apiPort} bash ${root}/scripts/with-db-password.sh cargo run --locked";
   };
+
+  profiles.direct.module.process.proxy.enable = lib.mkForce false;
 }

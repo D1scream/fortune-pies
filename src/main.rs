@@ -1,4 +1,4 @@
-use std::{env, error::Error};
+use std::{env, error::Error, net::SocketAddr};
 
 use axum::{
     Json, Router,
@@ -13,6 +13,7 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "lab6", derive(sqlx::FromRow))]
 struct Pie {
     id: Uuid,
     prediction: String,
@@ -21,10 +22,13 @@ struct Pie {
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
-    let port: u16 = env::var("PORT")?.parse()?;
+    let bind_addr = match env::var_os("PORT") {
+        Some(_) => SocketAddr::from(([127, 0, 0, 1], env::var("PORT")?.parse::<u16>()?)),
+        None => env::var("APP_ADDR")?.parse()?,
+    };
     let pool = PgPool::connect(&env::var("DATABASE_URL")?).await?;
     let app = Router::new().route("/pie", get(get_pie)).with_state(pool);
-    let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await?;
+    let listener = tokio::net::TcpListener::bind(bind_addr).await?;
 
     axum::serve(listener, app).await?;
     Ok(())
@@ -38,6 +42,7 @@ async fn get_pie(State(pool): State<PgPool>) -> Response {
     }
 }
 
+#[cfg(not(feature = "lab6"))]
 async fn random_pie(pool: &PgPool) -> Result<Option<Pie>, sqlx::Error> {
     let row = sqlx::query!(
         "SELECT id, prediction, created_at, category FROM pies ORDER BY random() LIMIT 1"
@@ -53,4 +58,11 @@ async fn random_pie(pool: &PgPool) -> Result<Option<Pie>, sqlx::Error> {
             created_at: row.created_at,
         }
     }))
+}
+
+#[cfg(feature = "lab6")]
+async fn random_pie(pool: &PgPool) -> Result<Option<Pie>, sqlx::Error> {
+    sqlx::query_as("SELECT id, prediction, created_at FROM pies ORDER BY random() LIMIT 1")
+        .fetch_optional(pool)
+        .await
 }
