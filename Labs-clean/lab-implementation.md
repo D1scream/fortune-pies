@@ -19,14 +19,15 @@
 - Проверить новый клон. Поднять отдельный PostgreSQL, применить миграцию вручную,
   запустить API и вызвать `GET /pie` через `xh`.
 
-Источник — `C:\study\braginLabs\Labs\script.md`.
+Источник — [сценарий лабораторной №6](06_script.md).
 
 ## Лаба №7. Миграции, запуск и качество кода
 
 - Добавить `.envrc` для активации devenv через direnv.
-- Добавить `002_add_prediction_category.sql` с колонкой
+- Добавить пару миграций `002_add_prediction_category.up.sql` и
+  `002_add_prediction_category.down.sql` для колонки
   `category TEXT NOT NULL DEFAULT 'general'`. Для учебного отката использовать
-  `bash scripts/revert-category.sh`. Настроить последовательность в `devenv up`:
+  `sqlx migrate revert --target-version 1`. Настроить последовательность в `devenv up`:
   готовность PostgreSQL → `app:migrate` (`sqlx migrate run`) → запуск API.
 - Перевести запрос предсказания на макрос SQLx с проверкой при компиляции. В
   демонстрации показать, как `cargo check` находит ошибочное имя столбца.
@@ -43,7 +44,7 @@
 - Добавить `.pre-commit-config.yaml` для `prek` и `scripts/check-commit-msg.sh`. Хук
   `pre-commit` запускает `chk`, а `commit-msg` проверяет текст сообщения через `convco`.
 
-Источник — `C:\study\braginLabs\Labs\07-scenario.md`.
+Источник — [сценарий лабораторной №7](07-scenario.md).
 
 ## Лаба №8. Бэкапы, секреты и расширение pass
 
@@ -57,38 +58,32 @@
 - Настроить `pass` с GPG. В `secretspec.toml` объявить `PGPASSWORD` для профилей
   `development` и `staging` с провайдером `pass://`. Настроить отдельные пароли и роли
   PostgreSQL для профилей и проверить их через `secretspec check`.
-- Включить интеграцию SecretSpec в `devenv.yaml` с профилем `development`. Убрать пароль
-  из `DATABASE_URL`, проверить использование `PGPASSWORD` в SQLx и передавать секрет API
-  через `secretspec run` при ручном запуске и через `devenv up`.
+- Настроить парольную аутентификацию PostgreSQL и передавать `PGPASSWORD` через
+  `secretspec run`. В проекте профиль devenv `secrets` применяет это к миграциям и API.
+  Профиль SecretSpec `default` позволяет обычному запуску и CI обходиться без
+  обязательных секретов. В `DATABASE_URL` пароль отсутствует.
 - Сделать локальное расширение `~/.password-store/.extensions/fzf.bash`. Передавать в
   `fzf` имена записей и копировать выбранный пароль через `pass show --clip`. Проверить
   на тестовой записи.
 
-Источник — `C:\study\braginLabs\Labs\lab08_plan.md`.
+Источник — [план лабораторной №8](08_plan.md).
 
 ## Лаба №9. GitHub Actions и учебный релиз
 
-- На локальной БД с применёнными миграциями выполнить
-  `cargo sqlx prepare -- --all-targets` и закоммитить `.sqlx/`. В CI выставить
-  `SQLX_OFFLINE=true` и обеспечить запуск devenv без доступа к локальному `pass`,
-  закрытому GPG-ключу и секретам проекта.
-- Добавить один unit-тест для чистой функции. Пример в сценарии проверяет, что строка из
-  пробелов отклоняется, а непустое предсказание принимается.
-- Добавить `.github/workflows/ci.yml` с запуском на `push`, `pull_request` и вручную. На
-  Ubuntu runner установить Nix и devenv, подключить кеш Cachix и запустить
-  `devenv shell -- chk` и `devenv shell -- cargo test --locked`. Закоммитить
-  `Cargo.lock` и `devenv.lock`.
-- Показать успешный CI, падение теста в демонстрационной ветке и успешный прогон после
-  исправления. Когда нужный коммит в `main` пройдёт CI, создать и опубликовать
-  аннотированный тег `v0.1.0`.
+- В репозитории есть `.sqlx/`, `Cargo.lock` и `devenv.lock`. CI собирает приложение с
+  `SQLX_OFFLINE=true` без доступа к PostgreSQL, локальному `pass` и секретам проекта.
+- Один unit-тест проверяет правило для текста предсказания. Строка из пробелов
+  отклоняется, непустая строка принимается.
+- Workflow запускается на `push`, `pull_request` и вручную. На Ubuntu он использует Nix,
+  devenv и кеш Cachix и выполняет `chk` и `cargo test --locked`.
+- В GitHub Actions видны три прогона демонстрационной ветки. Первый успешен, второй
+  падает на unit-тесте, третий проходит после исправления.
+- Опубликованный аннотированный тег `v0.1.0` указывает на итоговый коммит основной ветки
+  с успешным CI.
 
-Источник — `C:\study\braginLabs\Labs\lab09_detailed_slide_notes.md`.
+Источник — [материалы лабораторной №9](09_detailed_slide_notes.md).
 
-## Расхождения между сценариями
+## Имена и формат API
 
-- В №6 таблица называется `pies`, база — `prediction_pies`. В примерах №7 фигурируют
-  таблица `predictions` и база `pies`. Для сквозного проекта предлагается сохранить
-  имена из №6 и адаптировать SQL и настройки подключения из №7. База в существующем
-  `PGDATA` сохраняет прежние роли и имена при изменении `initialDatabases`.
-- В №7 SQL-запрос читает `category`, а сценарий №6 задаёт три поля JSON-ответа.
-  Включение `category` в ответ API требует отдельного решения.
+Во всех работах база называется `prediction_pies`, таблица — `pies`. После миграции №7
+SQL-запрос читает `category`, а `GET /pie` возвращает `id`, `prediction` и `created_at`.
